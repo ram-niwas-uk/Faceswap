@@ -68,13 +68,13 @@ try{
  lm=await FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:
  "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"},
  runningMode:"IMAGE",numFaces:1});
- msg("दोनों फ़ोटो चुनो");
+ msg("दोनों फ़ोटो चुनो");check();
 }catch(e){msg("मॉडल लोड नहीं हुआ, इंटरनेट देखो");}
 
 function load(input,img){input.onchange=()=>{const f=input.files[0];if(!f)return;
  img.src=URL.createObjectURL(f);img.onload=check;};}
 load($("refIn"),$("refImg"));load($("myIn"),$("myImg"));
-function check(){if(lm&&$("refImg").complete&&$("refImg").naturalWidth&&$("myImg").naturalWidth)$("swapBtn").disabled=false;}
+function check(){if(lm&&$("refImg").naturalWidth&&$("myImg").naturalWidth)$("swapBtn").disabled=false;}
 
 function pts(img){const r=lm.detect(img);if(!r.faceLandmarks.length)return null;
  return r.faceLandmarks[0].slice(0,468).map(p=>[p.x*img.naturalWidth,p.y*img.naturalHeight]);}
@@ -99,4 +99,30 @@ $("swapBtn").onclick=()=>{
  const R=$("refImg"),M=$("myImg");msg("बन रहा है...");
  const dp=pts(R),sp=pts(M);
  if(!dp||!sp){msg("किसी फ़ोटो में चेहरा नहीं मिला");return;}
- const w=R
+ const w=R.naturalWidth,h=R.naturalHeight,out=$("out");out.width=w;out.height=h;
+ const oc=out.getContext("2d");oc.drawImage(R,0,0);
+ const wc=document.createElement("canvas");wc.width=w;wc.height=h;const wx=wc.getContext("2d");
+ const t=Delaunator.from(dp).triangles;
+ for(let i=0;i<t.length;i+=3){const k=[t[i],t[i+1],t[i+2]];
+  tri(wx,M,k.map(j=>sp[j]),k.map(j=>dp[j]));}
+ const mk=document.createElement("canvas");mk.width=w;mk.height=h;const mx=mk.getContext("2d");
+ mx.beginPath();OVAL.forEach((j,i)=>i?mx.lineTo(...dp[j]):mx.moveTo(...dp[j]));mx.closePath();mx.fill();
+ const a1=avg(oc,mk,w,h),a2=avg(wx,mk,w,h);
+ const id=wx.getImageData(0,0,w,h),D=id.data;
+ for(let i=0;i<D.length;i+=4){D[i]+=a1[0]-a2[0];D[i+1]+=a1[1]-a2[1];D[i+2]+=a1[2]-a2[2];}
+ wx.putImageData(id,0,0);
+ const soft=document.createElement("canvas");soft.width=w;soft.height=h;const sx=soft.getContext("2d");
+ sx.filter=`blur(${Math.max(4,w/80)}px)`;sx.drawImage(mk,0,0);
+ wx.globalCompositeOperation="destination-in";wx.drawImage(soft,0,0);
+ oc.drawImage(wc,0,0);
+ out.style.display="block";$("saveBtn").style.display="block";msg("हो गया! 🎉");};
+
+$("saveBtn").onclick=()=>$("out").toBlob(async b=>{
+ const f=new File([b],"faceswap.png",{type:"image/png"});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});}catch(e){}}
+ else{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="faceswap.png";a.click();}});
+
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
