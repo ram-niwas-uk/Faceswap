@@ -1,11 +1,102 @@
-{
-  "name": "Face Swap",
-  "short_name": "FaceSwap",
-  "start_url": "./",
-  "display": "standalone",
-  "background_color": "#0b3d91",
-  "theme_color": "#0b3d91",
-  "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
-  ]
-}
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Face Swap</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<meta name="theme-color" content="#0b3d91">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:sans-serif;min-height:100vh;color:#fff;overflow-x:hidden;
+background:linear-gradient(-45deg,#0b3d91,#00b4b4,#1565c0,#00897b);
+background-size:400% 400%;animation:bg 15s ease infinite}
+@keyframes bg{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+.wrap{position:relative;z-index:2;max-width:480px;margin:auto;padding:20px;text-align:center}
+h1{margin:10px 0 20px;font-size:28px}
+.btn{display:block;width:100%;padding:14px;margin:10px 0;border:none;border-radius:14px;
+font-size:18px;background:rgba(255,255,255,.2);color:#fff;backdrop-filter:blur(6px);cursor:pointer}
+.btn.main{background:#fff;color:#0b3d91;font-weight:bold}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:10px}
+.row img{flex:1;width:45%;height:150px;object-fit:cover;border-radius:12px;background:rgba(255,255,255,.15)}
+canvas{width:100%;border-radius:14px;margin-top:10px;display:none}
+#msg{margin:10px 0;min-height:22px}
+.waves{position:fixed;bottom:0;left:0;width:100%;height:120px;z-index:1}
+.wave{animation:wv 8s linear infinite}
+.wave2{animation:wv 12s linear infinite reverse;opacity:.5}
+@keyframes wv{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.emo{position:fixed;z-index:1;font-size:32px;opacity:.6;animation:fl linear infinite}
+@keyframes fl{from{transform:translateY(110vh)}to{transform:translateY(-10vh)}}
+input{display:none}
+</style>
+</head>
+<body>
+<svg class="waves" viewBox="0 0 2880 120" preserveAspectRatio="none">
+<path class="wave2" fill="#00b4b4" d="M0 60 Q360 0 720 60 T1440 60 T2160 60 T2880 60 V120 H0Z"/>
+<path class="wave" fill="rgba(255,255,255,.35)" d="M0 70 Q360 20 720 70 T1440 70 T2160 70 T2880 70 V120 H0Z"/>
+</svg>
+<div class="wrap">
+<h1>😎 Face Swap</h1>
+<div class="row"><img id="refImg" alt=""><img id="myImg" alt=""></div>
+<button class="btn" onclick="refIn.click()">1. रेफरेंस फ़ोटो चुनो</button>
+<button class="btn" onclick="myIn.click()">2. अपनी फ़ोटो चुनो</button>
+<input type="file" id="refIn" accept="image/*">
+<input type="file" id="myIn" accept="image/*">
+<button class="btn main" id="swapBtn" disabled>Swap</button>
+<div id="msg">मॉडल लोड हो रहा है...</div>
+<canvas id="out"></canvas>
+<button class="btn" id="saveBtn" style="display:none">Save</button>
+</div>
+<script type="module">
+import {FilesetResolver,FaceLandmarker} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+import Delaunator from "https://cdn.jsdelivr.net/npm/delaunator@5/+esm";
+
+const $=id=>document.getElementById(id);
+const msg=t=>$("msg").textContent=t;
+const OVAL=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
+
+["😀","😂","🥳","😎","🤩","😜","🙂","😇"].forEach((e,i)=>{
+ const s=document.createElement("div");s.className="emo";s.textContent=e;
+ s.style.left=(i*12+3)+"%";s.style.animationDuration=(10+i*2)+"s";
+ s.style.animationDelay=(-i*3)+"s";document.body.appendChild(s);});
+
+let lm;
+try{
+ const fs=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+ lm=await FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:
+ "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"},
+ runningMode:"IMAGE",numFaces:1});
+ msg("दोनों फ़ोटो चुनो");
+}catch(e){msg("मॉडल लोड नहीं हुआ, इंटरनेट देखो");}
+
+function load(input,img){input.onchange=()=>{const f=input.files[0];if(!f)return;
+ img.src=URL.createObjectURL(f);img.onload=check;};}
+load($("refIn"),$("refImg"));load($("myIn"),$("myImg"));
+function check(){if(lm&&$("refImg").complete&&$("refImg").naturalWidth&&$("myImg").naturalWidth)$("swapBtn").disabled=false;}
+
+function pts(img){const r=lm.detect(img);if(!r.faceLandmarks.length)return null;
+ return r.faceLandmarks[0].slice(0,468).map(p=>[p.x*img.naturalWidth,p.y*img.naturalHeight]);}
+
+function tri(ctx,img,s,d){
+ const[[x0,y0],[x1,y1],[x2,y2]]=s,[[u0,v0],[u1,v1],[u2,v2]]=d;
+ const den=x0*(y2-y1)-x1*y2+x2*y1+(x1-x2)*y0;if(!den)return;
+ const a=-(y0*(u2-u1)-y1*u2+y2*u1+(y1-y2)*u0)/den,b=-(y0*(v2-v1)-y1*v2+y2*v1+(y1-y2)*v0)/den,
+ c=(x0*(u2-u1)-x1*u2+x2*u1+(x1-x2)*u0)/den,d2=(x0*(v2-v1)-x1*v2+x2*v1+(x1-x2)*v0)/den,
+ e=(x0*(y2*u1-y1*u2)+y0*(x1*u2-x2*u1)+(x2*y1-x1*y2)*u0)/den,
+ f=(x0*(y2*v1-y1*v2)+y0*(x1*v2-x2*v1)+(x2*y1-x1*y2)*v0)/den;
+ const cx=(u0+u1+u2)/3,cy=(v0+v1+v2)/3,g=p=>[p[0]+(p[0]-cx)*.04,p[1]+(p[1]-cy)*.04];
+ const q=[g([u0,v0]),g([u1,v1]),g([u2,v2])];
+ ctx.save();ctx.beginPath();ctx.moveTo(...q[0]);ctx.lineTo(...q[1]);ctx.lineTo(...q[2]);ctx.closePath();ctx.clip();
+ ctx.setTransform(a,b,c,d2,e,f);ctx.drawImage(img,0,0);ctx.restore();}
+
+function avg(ctx,mask,w,h){const p=ctx.getImageData(0,0,w,h).data,m=mask.getContext("2d").getImageData(0,0,w,h).data;
+ let r=0,g=0,b=0,n=0;for(let i=0;i<p.length;i+=16)if(m[i+3]>200){r+=p[i];g+=p[i+1];b+=p[i+2];n++;}
+ return n?[r/n,g/n,b/n]:[0,0,0];}
+
+$("swapBtn").onclick=()=>{
+ const R=$("refImg"),M=$("myImg");msg("बन रहा है...");
+ const dp=pts(R),sp=pts(M);
+ if(!dp||!sp){msg("किसी फ़ोटो में चेहरा नहीं मिला");return;}
+ const w=R
