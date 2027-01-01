@@ -13,7 +13,7 @@ body{font-family:sans-serif;min-height:100vh;color:#fff;overflow-x:hidden;
 background:linear-gradient(-45deg,#0b3d91,#00b4b4,#1565c0,#00897b);
 background-size:400% 400%;animation:bg 15s ease infinite}
 @keyframes bg{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
-.wrap{position:relative;z-index:2;max-width:480px;margin:auto;padding:20px 20px 90px;text-align:center}
+.wrap{position:relative;z-index:2;max-width:480px;margin:auto;padding:20px 20px 110px;text-align:center}
 h1{margin:10px 0 20px;font-size:28px}
 .btn{display:block;width:100%;padding:14px;margin:10px 0;border:none;border-radius:14px;
 font-size:18px;background:rgba(255,255,255,.2);color:#fff;backdrop-filter:blur(6px);cursor:pointer}
@@ -30,12 +30,14 @@ img#out{width:100%;border-radius:14px;margin-top:10px;display:none}
 .emo{position:fixed;z-index:1;font-size:32px;opacity:.6;animation:fl linear infinite}
 @keyframes fl{from{transform:translateY(110vh)}to{transform:translateY(-10vh)}}
 input{display:none}
-.credit{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:3;
-display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.25);backdrop-filter:blur(6px);
-padding:6px 12px;border-radius:30px;font-size:13px}
-.credit img{width:28px;height:28px;border-radius:50%;object-fit:cover}
+.credit{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:3;
+display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.28);backdrop-filter:blur(6px);
+padding:10px 18px;border-radius:40px;font-size:17px;animation:wig 5s ease-in-out infinite}
+@keyframes wig{0%,84%,100%{transform:translateX(-50%) rotate(0)}
+88%{transform:translateX(-50%) rotate(-3deg)}92%{transform:translateX(-50%) rotate(3deg)}96%{transform:translateX(-50%) rotate(-2deg)}}
+.credit img{width:42px;height:42px;border-radius:50%;object-fit:cover}
 .credit a{color:#fff;text-decoration:none;display:flex;align-items:center}
-.credit svg{width:18px;height:18px;fill:#fff}
+.credit svg{width:24px;height:24px;fill:#fff}
 </style>
 </head>
 <body>
